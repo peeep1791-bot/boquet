@@ -58,7 +58,7 @@
       background: #fff;
       padding: 10px;
     }
-    document.getElementById("qr-img").src = "qr.jpg"; {
+    .qr-label {
       margin-top: 14px;
       color: #ffb8d6;
       font-size: 13px;
@@ -85,12 +85,7 @@
 
   <script>
   (() => {
-    // --- EDIT THIS LINK FOR YOUR QR CODE ---
-    const QR_LINK = "https://example.com";
-    // ---------------------------------------
-
-    document.getElementById("qr-img").src =
-      `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=4&data=${encodeURIComponent(QR_LINK)}`;
+document.getElementById("qr-img").src = "./qr.jpg?v=2";
 
     const qrOverlay = document.getElementById("qr-overlay");
 

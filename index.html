@@ -1241,30 +1241,7 @@ drawCrackers();
     ];
     const CRACKER_CHARS = [42, 35, 43, 111, 58, 46]; // * # + o : .
 
-    function spawnCracker(cx, cy) {
-      // 3 staggered bursts where you double-clicked
-      for (let b = 0; b < 3; b++) {
-        const bx = clamp(cx + (b === 0 ? 0 : Math.round((Math.random() - 0.5) * 30)), 10, COLS - 11);
-        const by = clamp(cy + (b === 0 ? 0 : Math.round((Math.random() - 0.5) * 22)), 10, ROWS - 11);
-        const c1 = CRACKER_COLORS[Math.floor(Math.random() * CRACKER_COLORS.length)];
-        const c2 = CRACKER_COLORS[Math.floor(Math.random() * CRACKER_COLORS.length)];
-        const count = 42;
-        const parts = [];
-        for (let i = 0; i < count; i++) {
-          const ang = (TAU * i) / count + (Math.random() - 0.5) * 0.2;
-          const spd = 14 + Math.random() * 24;
-          parts.push({
-            x: bx, y: by,
-            vx: Math.cos(ang) * spd * (CH / CW),
-            vy: Math.sin(ang) * spd,
-            life: 0.75 + Math.random() * 0.65,
-            age: 0,
-            col: i % 2 === 0 ? c1 : c2
-          });
-        }
-        crackers.push({ x: bx, y: by, age: -b * 0.14, col: c1, parts });
-      }
-    }
+
 
     function stepCrackers(dt) {
       for (let i = crackers.length - 1; i >= 0; i--) {

@@ -1108,7 +1108,7 @@ document.getElementById("qr-img").src = "./qr.png?v=2";
         }
         msgData = { size, y: (row + 0.5) * CH, letters };
       }
-
+drawCrackers();
       let openCount = 0, letterCount = 0;
       for (let k = 0; k < N_ROSES; k++) if (op[k] > 0.98) openCount++;
       for (let i = 0; i < CELLS; i++) if (charBuf[i] > 0) letterCount++;
@@ -1229,15 +1229,105 @@ document.getElementById("qr-img").src = "./qr.png?v=2";
       const dot = Math.floor(t * 2) % 2 === 0 ? "●" : " ";
       ctx.fillText(`${dot} t ${t.toFixed(2).padStart(5, "0")}s`, W - 24, 20);
     }
+// Colorful ASCII crackers on double-click
+    const crackers = [];
+    const CRACKER_COLORS = [
+      [1.0, 0.20, 0.45], // hot pink
+      [1.0, 0.82, 0.18], // gold
+      [0.20, 0.92, 1.0], // cyan
+      [0.45, 1.0, 0.35], // neon green
+      [1.0, 0.42, 0.15], // fiery orange
+      [0.78, 0.42, 1.0], // violet
+    ];
+    const CRACKER_CHARS = [42, 35, 43, 111, 58, 46]; // * # + o : .
 
+    function spawnCracker(cx, cy) {
+      // 3 staggered bursts where you double-clicked
+      for (let b = 0; b < 3; b++) {
+        const bx = clamp(cx + (b === 0 ? 0 : Math.round((Math.random() - 0.5) * 30)), 10, COLS - 11);
+        const by = clamp(cy + (b === 0 ? 0 : Math.round((Math.random() - 0.5) * 22)), 10, ROWS - 11);
+        const c1 = CRACKER_COLORS[Math.floor(Math.random() * CRACKER_COLORS.length)];
+        const c2 = CRACKER_COLORS[Math.floor(Math.random() * CRACKER_COLORS.length)];
+        const count = 42;
+        const parts = [];
+        for (let i = 0; i < count; i++) {
+          const ang = (TAU * i) / count + (Math.random() - 0.5) * 0.2;
+          const spd = 14 + Math.random() * 24;
+          parts.push({
+            x: bx, y: by,
+            vx: Math.cos(ang) * spd * (CH / CW),
+            vy: Math.sin(ang) * spd,
+            life: 0.75 + Math.random() * 0.65,
+            age: 0,
+            col: i % 2 === 0 ? c1 : c2
+          });
+        }
+        crackers.push({ x: bx, y: by, age: -b * 0.14, col: c1, parts });
+      }
+    }
+
+    function stepCrackers(dt) {
+      for (let i = crackers.length - 1; i >= 0; i--) {
+        const cr = crackers[i];
+        cr.age += dt;
+        if (cr.age < 0) continue;
+        let alive = false;
+        for (const p of cr.parts) {
+          p.age += dt;
+          if (p.age >= p.life) continue;
+          alive = true;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= Math.pow(0.22, dt);
+          p.vy = p.vy * Math.pow(0.28, dt) + 22 * dt; // drag + gravity
+        }
+        if (!alive && cr.age > 0.2) crackers.splice(i, 1);
+      }
+    }
+
+    function drawCrackers() {
+      for (const cr of crackers) {
+        if (cr.age < 0) continue;
+        if (cr.age < 0.18) {
+          const f = 1 - cr.age / 0.18;
+          drawRays(cr.y, cr.x, Math.floor(3 + 6 * f), cr.col, 1.1 * f, 2.5);
+        }
+        for (const p of cr.parts) {
+          if (p.age >= p.life) continue;
+          const ix = Math.round(p.x), iy = Math.round(p.y);
+          if (ix < 0 || ix >= COLS || iy < 0 || iy >= ROWS) continue;
+          const u = p.age / p.life;
+          const fade = Math.pow(1 - u, 1.3);
+          const chIdx = Math.min(CRACKER_CHARS.length - 1, Math.floor(u * CRACKER_CHARS.length));
+          const idx = iy * COLS + ix;
+          charBuf[idx] = CRACKER_CHARS[chIdx];
+          const hot = Math.max(0, 1 - u * 4); // white-hot flash -> bright color
+          colR[idx] = (p.col[0] + (1 - p.col[0]) * hot) * 1.35 * fade;
+          colG[idx] = (p.col[1] + (1 - p.col[1]) * hot) * 1.35 * fade;
+          colB[idx] = (p.col[2] + (1 - p.col[2]) * hot) * 1.35 * fade;
+          steadyBuf[idx] = 0; // uses the built-in motion trail + neon glow
+        }
+      }
+    }
     let t = 0, paused = false, lastTs = performance.now(), resetTrail = true;
 
-    // Click / tap anywhere to fly camera over the bouquet and show QR
-    window.addEventListener("click", () => {
-      qrMode = !qrMode;
-      if (!qrMode) qrOverlay.classList.remove("visible");
-    });
-
+let clickTimer = null;
+ window.addEventListener("click", e => {
+   if (clickTimer) {
+     clearTimeout(clickTimer);
+     clickTimer = null;
+     const rect = canvas.getBoundingClientRect();
+     const gx = Math.floor(((e.clientX - rect.left) / rect.width) * COLS);
+     const gy = Math.floor(((e.clientY - rect.top) / rect.height) * ROWS);
+     spawnCracker(clamp(gx, 10, COLS - 11), clamp(gy, 10, ROWS - 11));
+   } else {
+     clickTimer = setTimeout(() => {
+       clickTimer = null;
+       qrMode = !qrMode;
+       if (!qrMode) qrOverlay.classList.remove("visible");
+     }, 240);
+   }
+ });
     window.addEventListener("keydown", e => {
       if (e.code === "Space") { e.preventDefault(); paused = !paused; }
       else if (e.key === "r" || e.key === "R") { t = 0; resetTrail = true; }
@@ -1252,7 +1342,7 @@ document.getElementById("qr-img").src = "./qr.png?v=2";
     function loop(now) {
       const dt = Math.min((now - lastTs) / 1000, 1 / 15);
       lastTs = now;
-
+stepCrackers(dt);
       // Smoothly animate camera overhead on click
       const targetBlend = qrMode ? 1 : 0;
       if (camBlend !== targetBlend) {

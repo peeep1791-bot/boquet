@@ -1239,9 +1239,32 @@ drawCrackers();
       [1.0, 0.42, 0.15], // fiery orange
       [0.78, 0.42, 1.0], // violet
     ];
-    const CRACKER_CHARS = [42, 35, 43, 111, 58, 46]; // * # + o : .
+    const CRACKER_CHARS = [64, 35, 36, 42, 43, 111, 46]; // @ # $ * + o .
 
-
+    function spawnCracker() {
+      // 20 big, bright bursts across the upper & middle screen
+      for (let b = 0; b < 20; b++) {
+        const bx = Math.floor(10 + Math.random() * (COLS - 20));
+        const by = Math.floor(8 + Math.random() * (ROWS * 0.62)); // higher up so they don't sink too low
+        const c1 = CRACKER_COLORS[Math.floor(Math.random() * CRACKER_COLORS.length)];
+        const c2 = CRACKER_COLORS[Math.floor(Math.random() * CRACKER_COLORS.length)];
+        const count = 72 + Math.floor(Math.random() * 24);
+        const parts = [];
+        for (let i = 0; i < count; i++) {
+          const ang = (TAU * i) / count + (Math.random() - 0.5) * 0.18;
+          const spd = 24 + Math.random() * 44; // much wider spread
+          parts.push({
+            x: bx, y: by,
+            vx: Math.cos(ang) * spd * (CH / CW),
+            vy: Math.sin(ang) * spd,
+            life: 1.1 + Math.random() * 0.8,
+            age: 0,
+            col: i % 2 === 0 ? c1 : c2
+          });
+        }
+        crackers.push({ x: bx, y: by, age: -(b * 0.09 + Math.random() * 0.05), col: c1, parts });
+      }
+    }
 
     function stepCrackers(dt) {
       for (let i = crackers.length - 1; i >= 0; i--) {
@@ -1255,8 +1278,8 @@ drawCrackers();
           alive = true;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
-          p.vx *= Math.pow(0.22, dt);
-          p.vy = p.vy * Math.pow(0.28, dt) + 22 * dt; // drag + gravity
+          p.vx *= Math.pow(0.42, dt); // less drag = bigger bursts
+          p.vy = p.vy * Math.pow(0.45, dt) + 14 * dt; // lighter gravity
         }
         if (!alive && cr.age > 0.2) crackers.splice(i, 1);
       }
@@ -1265,24 +1288,24 @@ drawCrackers();
     function drawCrackers() {
       for (const cr of crackers) {
         if (cr.age < 0) continue;
-        if (cr.age < 0.18) {
-          const f = 1 - cr.age / 0.18;
-          drawRays(cr.y, cr.x, Math.floor(3 + 6 * f), cr.col, 1.1 * f, 2.5);
+        if (cr.age < 0.28) {
+          const f = 1 - cr.age / 0.28;
+          drawRays(cr.y, cr.x, Math.floor(5 + 9 * f), cr.col, 1.5 * f, 4.0);
         }
         for (const p of cr.parts) {
           if (p.age >= p.life) continue;
           const ix = Math.round(p.x), iy = Math.round(p.y);
           if (ix < 0 || ix >= COLS || iy < 0 || iy >= ROWS) continue;
           const u = p.age / p.life;
-          const fade = Math.pow(1 - u, 1.3);
+          const fade = Math.pow(1 - u, 0.9);
           const chIdx = Math.min(CRACKER_CHARS.length - 1, Math.floor(u * CRACKER_CHARS.length));
           const idx = iy * COLS + ix;
           charBuf[idx] = CRACKER_CHARS[chIdx];
-          const hot = Math.max(0, 1 - u * 4); // white-hot flash -> bright color
-          colR[idx] = (p.col[0] + (1 - p.col[0]) * hot) * 1.35 * fade;
-          colG[idx] = (p.col[1] + (1 - p.col[1]) * hot) * 1.35 * fade;
-          colB[idx] = (p.col[2] + (1 - p.col[2]) * hot) * 1.35 * fade;
-          steadyBuf[idx] = 0; // uses the built-in motion trail + neon glow
+          const hot = Math.max(0, 1 - u * 3);
+          colR[idx] = (p.col[0] + (1 - p.col[0]) * hot) * 1.8 * fade;
+          colG[idx] = (p.col[1] + (1 - p.col[1]) * hot) * 1.8 * fade;
+          colB[idx] = (p.col[2] + (1 - p.col[2]) * hot) * 1.8 * fade;
+          steadyBuf[idx] = 0;
         }
       }
     }

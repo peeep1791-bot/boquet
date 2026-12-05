@@ -14,6 +14,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      cursor: pointer;
+      user-select: none;
       font-family: Consolas, Menlo, "DejaVu Sans Mono", "Courier New", monospace;
     }
     canvas {
@@ -22,14 +24,76 @@
       width: auto;
       height: auto;
       display: block;
-      image-rendering: auto;
+    }
+    #qr-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.88);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    #qr-overlay.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .qr-card {
+      background: rgba(10, 8, 14, 0.86);
+      border: 1px solid rgba(255, 122, 182, 0.55);
+      box-shadow: 0 0 36px rgba(255, 70, 140, 0.35), inset 0 0 18px rgba(255, 190, 80, 0.12);
+      border-radius: 16px;
+      padding: 20px;
+      text-align: center;
+      backdrop-filter: blur(6px);
+    }
+    .qr-card img {
+      width: 210px;
+      height: 210px;
+      display: block;
+      border-radius: 10px;
+      background: #fff;
+      padding: 10px;
+    }
+    document.getElementById("qr-img").src = "qr.jpg"; {
+      margin-top: 14px;
+      color: #ffb8d6;
+      font-size: 13px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+    .qr-sub {
+      margin-top: 6px;
+      color: #8c8498;
+      font-size: 11px;
     }
   </style>
 </head>
 <body>
   <canvas id="screen"></canvas>
+
+  <div id="qr-overlay">
+    <div class="qr-card">
+      <img id="qr-img" alt="QR Code" />
+      <div class="qr-label">Scan Me &lt;3</div>
+      <div class="qr-sub">click anywhere to go back</div>
+    </div>
+  </div>
+
   <script>
   (() => {
+    // --- EDIT THIS LINK FOR YOUR QR CODE ---
+    const QR_LINK = "https://example.com";
+    // ---------------------------------------
+
+    document.getElementById("qr-img").src =
+      `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=4&data=${encodeURIComponent(QR_LINK)}`;
+
+    const qrOverlay = document.getElementById("qr-overlay");
+
     const MESSAGE = "F O R   Y O U   <3";
     const TAU = Math.PI * 2;
     const LOOP = 20.0;
@@ -61,7 +125,6 @@
     const POOLS = ["1il!;:", "rtfjcvxz=+", "aeoun0{}[]<>", "08B$#&%Q"];
     const FILL = POOLS.map(p => Array.from({ length: 12 }, (_, k) => p.charCodeAt(k % p.length)));
 
-    // Tags
     const STEM = 0, LEAF = 1, SEPAL = 2, PETAL = 3, EDGE = 4, GLINT = 5, PAPER = 6,
           PAPER_IN = 7, RIBBON = 8, DUST = 9, GOLD = 10, FOLIAGE = 11, BLOSSOM = 12,
           STAR_PINK = 13, STAR_BLUE = 14;
@@ -85,7 +148,6 @@
     const N_ROSES = ROSE_COLOURS.length;
     const PAPER_LIGHT = 0.66, PAPER_IN_LIGHT = 0.40;
 
-    // Seeded RNG (Mulberry32)
     function makeRng(seed) {
       let a = seed >>> 0;
       return () => {
@@ -98,8 +160,8 @@
 
     const clamp = (x, a, b) => x < a ? a : (x > b ? b : x);
     const smooth = x => { const c = clamp(x, 0, 1); return c * c * (3 - 2 * c); };
+    const lerp = (a, b, u) => a + (b - a) * u;
 
-    // 3D Vector helpers
     const vNorm = v => {
       const l = Math.hypot(v[0], v[1], v[2]) || 1e-9;
       return [v[0] / l, v[1] / l, v[2] / l];
@@ -222,7 +284,6 @@
       return res;
     }
 
-    // Sepals
     const N_SEPAL = 5, SEP_LEN = 10, SEP_ACROSS = 3;
     const SEPAL_COUNT = N_SEPAL * SEP_LEN * SEP_ACROSS;
     const _SEPALS = new Map();
@@ -304,7 +365,6 @@
       return out;
     }
 
-    // Static bouquet geometry builder
     function buildStaticBouquet() {
       const P = [], N = [], T = [], K = [], rim = [], appear = [], pop = [], centre = [];
       const pushPt = (px, py, pz, nx, ny, nz, tag, part, isRim, app, isPop, cx, cy, cz) => {
@@ -333,7 +393,6 @@
         }
       };
 
-      // Stems below waist
       for (let k = 0; k < 9; k++) {
         const m = k > 0 ? 1 : 0;
         const spot = [0.026 * Math.sin(1.7 * k) * m, 0, 0.026 * Math.cos(1.7 * k) * m];
@@ -346,7 +405,6 @@
         }
         addTube(curve, 0.013, 6);
       }
-      // Stems to roses
       for (let k = 0; k < N_ROSES; k++) {
         const base = [ROSE_POS[k][0]-ROSE_DIR[k][0]*0.02, ROSE_POS[k][1]-ROSE_DIR[k][1]*0.02, ROSE_POS[k][2]-ROSE_DIR[k][2]*0.02];
         const start = [WAIST[0]+0.026*Math.sin(1.7*k), WAIST[1]+0.10, WAIST[2]+0.026*Math.cos(1.7*k)];
@@ -363,7 +421,6 @@
         addTube(curve, 0.011, 5);
       }
 
-      // Foliage dome
       const fR = 18, fC = 72;
       const fPts = new Float32Array(fR * fC * 3);
       for (let r = 0; r < fR; r++) {
@@ -389,7 +446,6 @@
         }
       }
 
-      // Leaves
       for (let j = 1; j < 7; j++) {
         const a = TAU * j / 8 + TAU / 16;
         const base = [0.60 * Math.sin(a), -0.17, 0.60 * Math.cos(a)];
@@ -424,7 +480,6 @@
         }
       }
 
-      // Silver paper
       const pR = 26, pC = 130;
       const pPts = new Float32Array(pR * pC * 3);
       for (let r = 0; r < pR; r++) {
@@ -455,9 +510,7 @@
         }
       }
 
-      // Gold ribbon, bow, knot, tails
       const knot = [WAIST[0], WAIST[1], WAIST[2] + 0.10];
-      // Band
       for (let r = 0; r < 6; r++) {
         const w = -1 + 2 * (r / 5);
         for (let c = 0; c < 100; c++) {
@@ -466,7 +519,6 @@
                  RIBBON, 70, false, T_RIBBON, true, WAIST[0], WAIST[1], WAIST[2]);
         }
       }
-      // Loops
       for (const [side, partId] of [[-1, 71], [1, 72]]) {
         const lR = 8, lC = 64;
         const pts = new Float32Array(lR * lC * 3);
@@ -491,7 +543,6 @@
                  RIBBON, partId, false, T_RIBBON, true, knot[0], knot[1], knot[2]);
         }
       }
-      // Tails
       for (const [side, partId] of [[-1, 73], [1, 74]]) {
         const tR = 7, tC = 32;
         const pts = new Float32Array(tR * tC * 3);
@@ -518,7 +569,6 @@
           }
         }
       }
-      // Knot
       {
         const kR = 6, kC = 32;
         const pts = new Float32Array(kR * kC * 3);
@@ -551,7 +601,6 @@
 
     const STATIC = buildStaticBouquet();
 
-    // Baby's breath
     const N_BLOSSOM = 110;
     const rngBl = makeRng(41), rngBlApp = makeRng(43);
     const BLOSSOM_P = new Float32Array(N_BLOSSOM * 3);
@@ -567,7 +616,6 @@
       BLOSSOM_APPEAR[i] = T_BLOSSOM[0] + (T_BLOSSOM[1] - T_BLOSSOM[0]) * rngBlApp();
     }
 
-    // Dew drops
     const N_DEW = 14;
     const rngDew = makeRng(31);
     const dewCandidates = [];
@@ -576,7 +624,6 @@
     const DEW_OFF = Array.from({ length: N_DEW }, () => rngDew() * 10);
     const DEW_EVERY = Array.from({ length: N_DEW }, () => 2.0 + rngDew() * 2.0);
 
-    // Falling petals
     const N_FALL = 18, FALL_PERIOD = 5.0;
     const rngFall = makeRng(17);
     const FALL = Array.from({ length: N_FALL }, () => Array.from({ length: 8 }, () => rngFall()));
@@ -585,7 +632,6 @@
     const FALL_FROM = [];
     for (let k = 0; k < N_ROSES; k++) if (ROSE_DIR[k][2] > -0.3) FALL_FROM.push(k);
 
-    // Pop sparks & stars
     const rngPop = makeRng(13);
     const POP = Array.from({ length: N_ROSES }, () =>
       Array.from({ length: 14 }, () => [rngPop(), rngPop(), rngPop(), rngPop()])
@@ -594,17 +640,28 @@
     const rngStars = makeRng(21);
     const STARS = Array.from({ length: N_STARS }, () => Array.from({ length: 6 }, () => rngStars()));
 
-    // Camera
-    const EYE = [0, 1.75, 4.0], TARGET = [0, -0.28, 0];
-    const FWD = vNorm([TARGET[0]-EYE[0], TARGET[1]-EYE[1], TARGET[2]-EYE[2]]);
-    const RIGHT = vNorm(vCross(FWD, [0, 1, 0]));
-    const UP = vCross(RIGHT, FWD);
-    const VIEW = [-FWD[0], -FWD[1], -FWD[2]];
+    // Dynamic camera (front -> overhead)
     const ASPECT = (COLS * CW) / (ROWS * CH);
+    let qrMode = false;
+    let camBlend = 0;
+    let EYE = [0, 1.75, 4.0], FWD = [0, 0, -1], RIGHT = [1, 0, 0], UP = [0, 1, 0], VIEW = [0, 0, 1];
+
+    function updateCamera(blend) {
+      const e = smooth(blend);
+      // Arcs smoothly up and over the bouquet
+      const eyeY = lerp(1.75, 3.85, e) + Math.sin(e * Math.PI) * 0.45;
+      const eyeZ = lerp(4.0, 0.28, e);
+      EYE = [0, eyeY, eyeZ];
+      const target = [0, lerp(-0.28, 0.12, e), 0];
+      FWD = vNorm([target[0] - EYE[0], target[1] - EYE[1], target[2] - EYE[2]]);
+      RIGHT = vNorm(vCross(FWD, [0, 1, 0]));
+      UP = vCross(RIGHT, FWD);
+      VIEW = [-FWD[0], -FWD[1], -FWD[2]];
+    }
+    updateCamera(0);
 
     const sway = t => 0.38 * Math.sin(TAU * t / LOOP) * smooth(t / 1.5);
 
-    // Buffers per frame
     const partBuf = new Int32Array(CELLS);
     const depthBuf = new Float32Array(CELLS);
     const lumBuf = new Float32Array(CELLS);
@@ -644,7 +701,7 @@
       }
       if (cy >= 0 && cy < ROWS && cx >= 0 && cx < COLS) {
         const idx = cy * COLS + cx;
-        charBuf[idx] = 42; // '*'
+        charBuf[idx] = 42;
         colR[idx] = rgb[0] * 1.3 * strength;
         colG[idx] = rgb[1] * 1.3 * strength;
         colB[idx] = rgb[2] * 1.3 * strength;
@@ -692,7 +749,6 @@
           z0 = cz + (z0 - cz) * g;
         }
 
-        // Rotate Y
         const rx = x0 * cyaw + z0 * syaw;
         const ry = y0;
         const rz = -x0 * syaw + z0 * cyaw;
@@ -705,7 +761,6 @@
         const idx = iy * COLS + ix;
         if (vz >= depthBuf[idx]) return;
 
-        // Rotate normal
         const rnx = nx * cyaw + nz * syaw;
         const rny = ny;
         const rnz = -nx * syaw + nz * cyaw;
@@ -756,7 +811,6 @@
         rBuf[idx] = tr; gBuf[idx] = tg; bBuf[idx] = tb;
       };
 
-      // 1. Static bouquet
       for (let i = 0; i < STATIC.n; i++) {
         const i3 = i * 3;
         const tg = STATIC.tag[i];
@@ -771,7 +825,6 @@
         );
       }
 
-      // 2. Roses
       const heads = [];
       for (let k = 0; k < N_ROSES; k++) {
         const d = ROSE_DIR[k];
@@ -788,7 +841,6 @@
         const colP = ROSE_COLOURS[k][0], colR = ROSE_COLOURS[k][1];
         const app = BUD_POP[k];
 
-        // Dew map for this rose
         let dewMap = null;
         if (o >= 0.85) {
           dewMap = new Map();
@@ -842,7 +894,6 @@
         }
       }
 
-      // 3. Outlines & ASCII fill
       const sparkleCells = [];
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
@@ -874,14 +925,14 @@
           const tg = tagBuf[idx];
           let ch;
           if (tg === GLINT) {
-            ch = 42; // '*'
+            ch = 42;
             sparkleCells.push([idx, lum + (hashGrid[idx] % 7) * 0.01]);
           } else if (edge) {
             const ax = Math.abs(gx), ay = Math.abs(gy);
-            if (ax + ay === 0) ch = 43; // '+'
-            else if (ax > 2 * ay) ch = 124; // '|'
-            else if (ay > 2 * ax) ch = gy > 0 ? 95 : 45; // '_' or '-'
-            else ch = gx * gy > 0 ? 47 : 92; // '/' or '\'
+            if (ax + ay === 0) ch = 43;
+            else if (ax > 2 * ay) ch = 124;
+            else if (ay > 2 * ax) ch = gy > 0 ? 95 : 45;
+            else ch = gx * gy > 0 ? 47 : 92;
           } else {
             const lvl = clamp(Math.floor(lum * 3.2), 0, 3);
             const h = hashGrid[idx];
@@ -900,7 +951,6 @@
         }
       }
 
-      // 4. Particles: blossoms, pop sparks, stars
       const hotStars = [];
       const addFx = (px, py, pz, s, k) => {
         if (s <= 0.04) return;
@@ -963,7 +1013,6 @@
         drawRays(qy, qx, Math.floor(1 + 4 * Math.pow(Math.min(s, 1.3), 2) / 1.3), c, 0.75 * Math.min(s, 1.2));
       }
 
-      // 5. Falling petals
       let fallingCount = 0;
       for (let k = 0; k < N_FALL; k++) {
         const since = t - T_FALL - k * FALL_PERIOD / N_FALL;
@@ -1000,7 +1049,6 @@
         }
       }
 
-      // 6. Flares
       for (const [hp, f] of heads) {
         const [vx, vy, vz] = project(hp[0], hp[1], hp[2]);
         const cx = Math.floor((0.5 + vx / vz * FOCAL * 0.5 / ASPECT) * COLS);
@@ -1023,9 +1071,9 @@
         drawRays(Math.floor((MIDDLE - vy/vz*FOCAL*0.5)*ROWS), Math.floor((0.5 + vx/vz*FOCAL*0.5/ASPECT)*COLS), Math.floor(2 + 5*g), COLORS[GOLD], 0.5 + 0.7*g);
       }
 
-      // 7. Message band
+      // Hide bottom message when overhead QR view is active
       let msgData = null;
-      if (t > T_MSG) {
+      if (t > T_MSG && camBlend < 0.3) {
         const [, y_, z_] = project(0, BOTTOM_Y - 0.28, 0);
         const row = Math.floor((MIDDLE - y_ / z_ * FOCAL * 0.5) * ROWS);
         const size = 15;
@@ -1078,7 +1126,6 @@
       };
     }
 
-    // Canvas setup
     const canvas = document.getElementById("screen");
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext("2d");
@@ -1098,7 +1145,6 @@
     function paint(t, resetTrail) {
       const info = renderFrame(t);
 
-      // Decay motion trail
       if (resetTrail) {
         trailCtx.fillStyle = "#000";
         trailCtx.fillRect(0, 0, W, H);
@@ -1141,13 +1187,11 @@
         }
       }
 
-      // Combine trail + steady
       ctx.globalCompositeOperation = "source-over";
       ctx.drawImage(trailCv, 0, 0);
       ctx.globalCompositeOperation = "lighten";
       ctx.drawImage(baseCv, 0, 0);
 
-      // Message (before glow)
       if (info.message) {
         ctx.globalCompositeOperation = "source-over";
         ctx.font = `${info.message.size}px ${MONO}`;
@@ -1159,7 +1203,6 @@
         }
       }
 
-      // Bloom / glow pass
       glowCtx.clearRect(0, 0, glowCv.width, glowCv.height);
       glowCtx.filter = "blur(2px)";
       glowCtx.drawImage(canvas, 0, 0, glowCv.width, glowCv.height);
@@ -1170,7 +1213,7 @@
       ctx.drawImage(glowCv, 0, 0, W, H);
       ctx.globalAlpha = 1.0;
 
-      // HUD (no credit)
+      // HUD
       ctx.globalCompositeOperation = "source-over";
       ctx.font = `15px ${MONO}`;
       ctx.textAlign = "left";
@@ -1179,7 +1222,7 @@
       const first = info.grown < 1
         ? `growing ${(info.grown * 100).toFixed(1).padStart(5, " ")}%`
         : `roses open ${String(info.open).padStart(2, " ")}/${N_ROSES}      petals falling ${String(info.falling).padStart(2, " ")}`;
-      const lines = [first, `letters ${info.letters.toLocaleString()}`, "Space pause · R restart · S screenshot"];
+      const lines = [first, `letters ${info.letters.toLocaleString()}`, "Click for QR · Space pause · R restart · S screenshot"];
       const gap = 22;
       lines.forEach((line, i) => {
         ctx.fillText(line, 24, H - 18 - gap * (lines.length - i));
@@ -1191,8 +1234,13 @@
       ctx.fillText(`${dot} t ${t.toFixed(2).padStart(5, "0")}s`, W - 24, 20);
     }
 
-    // Loop & controls
     let t = 0, paused = false, lastTs = performance.now(), resetTrail = true;
+
+    // Click / tap anywhere to fly camera over the bouquet and show QR
+    window.addEventListener("click", () => {
+      qrMode = !qrMode;
+      if (!qrMode) qrOverlay.classList.remove("visible");
+    });
 
     window.addEventListener("keydown", e => {
       if (e.code === "Space") { e.preventDefault(); paused = !paused; }
@@ -1208,12 +1256,24 @@
     function loop(now) {
       const dt = Math.min((now - lastTs) / 1000, 1 / 15);
       lastTs = now;
+
+      // Smoothly animate camera overhead on click
+      const targetBlend = qrMode ? 1 : 0;
+      if (camBlend !== targetBlend) {
+        const speed = 0.85; // ~1.2s transition
+        camBlend = targetBlend > camBlend
+          ? Math.min(1, camBlend + dt * speed)
+          : Math.max(0, camBlend - dt * speed);
+        updateCamera(camBlend);
+        if (qrMode && camBlend > 0.72) qrOverlay.classList.add("visible");
+      }
+
       if (!paused) {
         t += dt;
         if (t > LOOP) { t = 0; resetTrail = true; }
-        paint(t, resetTrail);
-        resetTrail = false;
       }
+      paint(t, resetTrail);
+      resetTrail = false;
       requestAnimationFrame(loop);
     }
 
